@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.web.skillmap_ai_b836a.twa",
+      "sha256_cert_fingerprints": ["16:87:86:57:A5:E2:64:0F:61:C8:D9:DC:B9:A7:A5:BA:99:93:CA:DB:84:F1:3C:22:EB:3D:8F:51:69:E8:09:B5"]
+    }
+  }
+]

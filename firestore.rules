@@ -1,0 +1,454 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidWorldId(worldId) {
+      return worldId in ['algorithms', 'web-craft', 'ai-data', 'systems'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['en-US', 'es-ES', 'fr-FR', 'hi-IN', 'ja-JP', 'de-DE'];
+    }
+
+    function isValidDateString(str) {
+      return str is string && str.size() == 10 && str.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Pillar 2: Validation Blueprints (no existing()/diff() inside validators)
+    function isValidStudentProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'displayName', 'preferredLanguage', 'xp', 'level',
+        'streakDays', 'lastActiveDate', 'activeWorldId',
+        'weeklyTargetXp', 'weeklyXpEarned', 'weekKey', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'displayName', 'preferredLanguage', 'xp', 'level',
+        'streakDays', 'lastActiveDate', 'activeWorldId',
+        'weeklyTargetXp', 'weeklyXpEarned', 'weekKey', 'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.preferredLanguage is string && isValidLanguage(data.preferredLanguage)
+      && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+      && data.level is int && data.level >= 1 && data.level <= 500
+      && data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000
+      && isValidDateString(data.lastActiveDate)
+      && data.activeWorldId is string && isValidWorldId(data.activeWorldId)
+      && data.weeklyTargetXp is int && data.weeklyTargetXp >= 50 && data.weeklyTargetXp <= 50000
+      && data.weeklyXpEarned is int && data.weeklyXpEarned >= 0 && data.weeklyXpEarned <= 100000
+      && data.weekKey is string && data.weekKey.size() >= 6 && data.weekKey.size() <= 16
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+      && data.keys().hasOnly(['uid', 'email', 'photoUrl', 'updatedAt'])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+      && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 512))
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningGoal(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'worldId', 'targetHoursPerWeek',
+        'targetDate', 'status', 'progressPct', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'worldId', 'targetHoursPerWeek',
+        'targetDate', 'status', 'progressPct', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+      && data.worldId is string && isValidWorldId(data.worldId)
+      && data.targetHoursPerWeek is int && data.targetHoursPerWeek >= 1 && data.targetHoursPerWeek <= 80
+      && isValidDateString(data.targetDate)
+      && data.status in ['active', 'completed']
+      && data.progressPct is int && data.progressPct >= 0 && data.progressPct <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyMission(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'description', 'worldId', 'missionType',
+        'xpReward', 'targetCount', 'currentCount', 'status', 'dateKey', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'description', 'worldId', 'missionType',
+        'xpReward', 'targetCount', 'currentCount', 'status', 'dateKey', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 140
+      && data.description is string && data.description.size() >= 4 && data.description.size() <= 320
+      && data.worldId is string && isValidWorldId(data.worldId)
+      && data.missionType in ['lesson', 'challenge', 'reflection']
+      && data.xpReward is int && data.xpReward >= 10 && data.xpReward <= 500
+      && data.targetCount is int && data.targetCount >= 1 && data.targetCount <= 20
+      && data.currentCount is int && data.currentCount >= 0 && data.currentCount <= data.targetCount
+      && data.status in ['active', 'completed']
+      && isValidDateString(data.dateKey)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidSkillProgress(data, userId, nodeId) {
+      return data.keys().hasAll(['ownerId', 'worldId', 'nodeId', 'status', 'quizScore', 'createdAt', 'updatedAt'])
+      && data.keys().hasOnly(['ownerId', 'worldId', 'nodeId', 'status', 'quizScore', 'createdAt', 'updatedAt'])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.worldId is string && isValidWorldId(data.worldId)
+      && data.nodeId == nodeId
+      && isValidId(data.nodeId)
+      && data.status in ['in_progress', 'mastered']
+      && data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChallengeSubmission(data, userId, challengeId) {
+      return data.keys().hasAll([
+        'ownerId', 'challengeId', 'worldId', 'code',
+        'passedTests', 'totalTests', 'status', 'xpAwarded', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'challengeId', 'worldId', 'code',
+        'passedTests', 'totalTests', 'status', 'xpAwarded', 'createdAt', 'updatedAt'
+      ])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.challengeId == challengeId
+      && isValidId(data.challengeId)
+      && data.worldId is string && isValidWorldId(data.worldId)
+      && data.code is string && data.code.size() >= 1 && data.code.size() <= 12000
+      && data.passedTests is int && data.passedTests >= 0 && data.passedTests <= 100
+      && data.totalTests is int && data.totalTests >= 1 && data.totalTests <= 100
+      && data.passedTests <= data.totalTests
+      && data.status in ['attempted', 'solved']
+      && data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 1000
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidAchievementUnlock(data, userId, achievementId) {
+      return data.keys().hasAll(['ownerId', 'achievementId', 'title', 'category', 'unlockedAt'])
+      && data.keys().hasOnly(['ownerId', 'achievementId', 'title', 'category', 'unlockedAt'])
+      && data.ownerId == userId
+      && isValidId(data.ownerId)
+      && data.achievementId == achievementId
+      && isValidId(data.achievementId)
+      && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+      && data.category in ['mastery', 'consistency', 'builder', 'explorer']
+      && data.unlockedAt is timestamp;
+    }
+
+    function isValidTagList(tags) {
+      return tags is list
+      && tags.size() <= 5
+      && (tags.size() == 0 || (tags[0] is string && tags[0].size() >= 1 && tags[0].size() <= 30));
+    }
+
+    function isValidProjectShowcase(data) {
+      return data.keys().hasAll([
+        'authorId', 'authorName', 'title', 'worldId', 'summary',
+        'tags', 'likesCount', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'authorId', 'authorName', 'title', 'worldId', 'summary',
+        'demoUrl', 'codeSnippet', 'tags', 'aiCritiqueSummary',
+        'likesCount', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.authorId)
+      && data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80
+      && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+      && data.worldId is string && isValidWorldId(data.worldId)
+      && data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1200
+      && (!('demoUrl' in data) || (data.demoUrl is string && data.demoUrl.size() <= 300))
+      && (!('codeSnippet' in data) || (data.codeSnippet is string && data.codeSnippet.size() <= 6000))
+      && (!('aiCritiqueSummary' in data) || (data.aiCritiqueSummary is string && data.aiCritiqueSummary.size() <= 1200))
+      && isValidTagList(data.tags)
+      && data.likesCount is int && data.likesCount >= 0 && data.likesCount <= 1000000
+      && data.status in ['published', 'archived']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidShowcaseLike(data, showcaseId, likerId) {
+      return data.keys().hasAll(['userId', 'showcaseId', 'createdAt'])
+      && data.keys().hasOnly(['userId', 'showcaseId', 'createdAt'])
+      && data.userId == likerId
+      && isValidId(data.userId)
+      && data.showcaseId == showcaseId
+      && isValidId(data.showcaseId)
+      && data.createdAt is timestamp;
+    }
+
+    // Student Profile (Owner-only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedUser()
+        && isOwner(userId)
+        && isValidStudentProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'preferredLanguage', 'activeWorldId', 'weeklyTargetXp', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'xp', 'level', 'streakDays', 'lastActiveDate', 'weeklyXpEarned', 'weekKey', 'updatedAt'
+          ])
+        );
+      allow delete: if false;
+
+      // Isolated PII subcollection
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && isOwner(userId);
+        allow list: if false;
+        allow create: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(docId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'photoUrl', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Personalized Learning Goals
+      match /goals/{goalId} {
+        allow get: if isValidId(userId) && isValidId(goalId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(goalId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidLearningGoal(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(goalId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidLearningGoal(incoming(), userId)
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'worldId', 'targetHoursPerWeek', 'targetDate', 'status', 'progressPct', 'updatedAt'
+          ]);
+        allow delete: if isValidId(userId) && isValidId(goalId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      // Daily Missions
+      match /missions/{missionId} {
+        allow get: if isValidId(userId) && isValidId(missionId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(missionId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidDailyMission(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(missionId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidDailyMission(incoming(), userId)
+          && existing().status != 'completed'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['currentCount', 'status', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(missionId) && isVerifiedUser() && isOwner(userId);
+      }
+
+      // Skill Node Mastery Progress
+      match /skillProgress/{nodeId} {
+        allow get: if isValidId(userId) && isValidId(nodeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(nodeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidSkillProgress(incoming(), userId, nodeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(nodeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidSkillProgress(incoming(), userId, nodeId)
+          && existing().status != 'mastered'
+          && incoming().ownerId == existing().ownerId
+          && incoming().worldId == existing().worldId
+          && incoming().nodeId == existing().nodeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'quizScore', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      // Coding Challenge Submissions
+      match /challengeSubmissions/{challengeId} {
+        allow get: if isValidId(userId) && isValidId(challengeId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(challengeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidChallengeSubmission(incoming(), userId, challengeId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(challengeId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidChallengeSubmission(incoming(), userId, challengeId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().challengeId == existing().challengeId
+          && incoming().worldId == existing().worldId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (existing().status != 'solved' || incoming().status == 'solved')
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'code', 'passedTests', 'totalTests', 'status', 'xpAwarded', 'updatedAt'
+          ]);
+        allow delete: if false;
+      }
+
+      // Achievement Unlocks (Write-Once)
+      match /achievements/{achievementId} {
+        allow get: if isValidId(userId) && isValidId(achievementId) && isOwner(userId);
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) && isValidId(achievementId)
+          && isVerifiedUser()
+          && isOwner(userId)
+          && isValidAchievementUnlock(incoming(), userId, achievementId)
+          && incoming().unlockedAt == request.time;
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // Student Project Showcases
+    match /showcases/{showcaseId} {
+      allow get: if isValidId(showcaseId)
+        && isSignedIn()
+        && (existing().status == 'published' || existing().authorId == request.auth.uid);
+      allow list: if isSignedIn()
+        && (resource.data.status == 'published' || resource.data.authorId == request.auth.uid);
+      allow create: if isValidId(showcaseId)
+        && isVerifiedUser()
+        && isValidProjectShowcase(incoming())
+        && incoming().authorId == request.auth.uid
+        && incoming().likesCount == 0
+        && incoming().status == 'published'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(showcaseId)
+        && isVerifiedUser()
+        && isValidProjectShowcase(incoming())
+        && incoming().authorId == existing().authorId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Author edits project details or attaches AI critique
+          (
+            existing().authorId == request.auth.uid
+            && existing().status != 'archived'
+            && incoming().likesCount == existing().likesCount
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'worldId', 'summary', 'demoUrl', 'codeSnippet',
+              'tags', 'aiCritiqueSummary', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Atomic Like Increment
+          (
+            existing().status == 'published'
+            && incoming().likesCount == existing().likesCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && !exists(/databases/$(database)/documents/showcases/$(showcaseId)/likes/$(request.auth.uid))
+            && existsAfter(/databases/$(database)/documents/showcases/$(showcaseId)/likes/$(request.auth.uid))
+          )
+          ||
+          // Action 3: Atomic Like Decrement
+          (
+            existing().status == 'published'
+            && incoming().likesCount == existing().likesCount - 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt'])
+            && exists(/databases/$(database)/documents/showcases/$(showcaseId)/likes/$(request.auth.uid))
+            && !existsAfter(/databases/$(database)/documents/showcases/$(showcaseId)/likes/$(request.auth.uid))
+          )
+        );
+      allow delete: if isValidId(showcaseId)
+        && isVerifiedUser()
+        && existing().authorId == request.auth.uid;
+
+      // Atomic Likes Subcollection (Master Gate)
+      match /likes/{likerId} {
+        allow get: if isValidId(showcaseId) && isValidId(likerId) && isSignedIn();
+        allow list: if isSignedIn() && resource.data.userId == request.auth.uid;
+        allow create: if isValidId(showcaseId) && isValidId(likerId)
+          && isVerifiedUser()
+          && isOwner(likerId)
+          && isValidShowcaseLike(incoming(), showcaseId, likerId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/showcases/$(showcaseId))
+          && getAfter(/databases/$(database)/documents/showcases/$(showcaseId)).data.likesCount
+             == get(/databases/$(database)/documents/showcases/$(showcaseId)).data.likesCount + 1;
+        allow update: if false;
+        allow delete: if isValidId(showcaseId) && isValidId(likerId)
+          && isVerifiedUser()
+          && isOwner(likerId)
+          && exists(/databases/$(database)/documents/showcases/$(showcaseId))
+          && getAfter(/databases/$(database)/documents/showcases/$(showcaseId)).data.likesCount
+             == get(/databases/$(database)/documents/showcases/$(showcaseId)).data.likesCount - 1;
+      }
+    }
+  }
+}
