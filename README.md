@@ -1,7 +1,7 @@
 🚀 SkillMap AI — Interactive AI-Powered Learning & Skill Discovery Platform
 
 Live Web App: web.app
-GitHub Repository: https://github.com/nayabrasool369/skillmapAI
+GitHub Repository:  https://skillmap-ai-b836a.web.app
 Platform Support: Web Application, Progressive Web App (PWA), & Android Native Wrapper (TWA)
 
 📌 Project Overview
