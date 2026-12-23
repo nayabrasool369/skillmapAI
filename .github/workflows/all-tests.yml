@@ -1,0 +1,72 @@
+name: Run All 4 Test Suites & Generate Excel Artifacts
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  run-all-suites:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Create mock Firebase config for CI
+        run: |
+          cat << 'EOF' > firebase-applet-config.json
+          {
+            "apiKey": "ci-mock-key",
+            "authDomain": "firebaseapp.com",
+            "projectId": "ci-mock",
+            "storageBucket": "appspot.com",
+            "messagingSenderId": "000000000000",
+            "appId": "1:000000000000:web:000000000000"
+          }
+          EOF
+
+      - name: Install Dependencies
+        run: npm install --legacy-peer-deps
+
+      - name: 0. Run Core Unit Tests & TypeCheck
+        run: |
+          npm run lint
+          npx tsx --test src/lib/progression.test.ts src/lib/challengeRunner.test.ts
+
+      - name: 1. Run Selenium Web E2E Tests (300 Cases -> Excel)
+        run: node selenium-tests/tests/login-tests.js
+
+      - name: 2. Run Appium Mobile E2E Tests (300 Cases -> Excel)
+        run: node appium-tests/app-tests.js
+
+      - name: 3. Run Security Assessment (SAST, API, Dependency -> Excel & MD)
+        run: node security-scanner/run-security-audit.js
+
+      - name: 4. Run Baseline Load Test (100 VUs for 1 Minute -> Excel)
+        run: LOAD_DURATION_SEC=60 node load-tests/baseline-load.js
+
+      - name: Publish Security Summary to GitHub Actions
+        run: cat "Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload All Excel & Security Reports as Downloadable Artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: all-test-and-security-excel-reports
+          path: |
+            selenium-tests/reports/selenium-test-report.xlsx
+            appium-tests/reports/appium-test-report.xlsx
+            load-tests/reports/load-test-report.xlsx
+            Vulnerability Test Results/findings.xlsx
+            Vulnerability Test Results/endpoint-inventory.xlsx
+            Vulnerability Test Results/security-review.md
+            Vulnerability Test Results/executive-summary.md
+            Vulnerability Test Results/dependency-report.md
+          retention-days: 30
