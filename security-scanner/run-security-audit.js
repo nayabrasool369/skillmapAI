@@ -111,56 +111,79 @@ const buildWorkbook = (filename) => {
 buildWorkbook('findings.xlsx');
 buildWorkbook('endpoint-inventory.xlsx');
 
-const execSummaryMd = `# Executive Summary
+const risksText = findings
+  .map((f, i) => `${i + 1}. **[${f.Severity}] ${f['Vulnerability Type']}** (${f['File Path']})`)
+  .join('\n');
 
-Total Findings: ${findings.length}
+const execSummaryMd = [
+  '# Executive Summary',
+  '',
+  `Total Findings: ${findings.length}`,
+  '',
+  `- **Critical:** ${counts.Critical}`,
+  `- **High:** ${counts.High}`,
+  `- **Medium:** ${counts.Medium}`,
+  `- **Low:** ${counts.Low}`,
+  '',
+  '## Most Critical Risks',
+  risksText,
+  '',
+  '## Overall Security Score',
+  `**${score} / 100**`,
+  ''
+].join('\n');
 
-- **Critical:** ${counts.Critical}
-- **High:** ${counts.High}
-- **Medium:** ${counts.Medium}
-- **Low:** ${counts.Low}
+const endpointRows = endpoints
+  .map(e => `| ${e.Endpoint} | ${e['HTTP Method']} | ${e['Authentication Required']} | ${e['Expected Roles']} | ${e['Controller/File Path']} |`)
+  .join('\n');
 
-## Most Critical Risks
-${findings.map((f, i) => `${i + 1}. **[${f.Severity}] ${f['Vulnerability Type']}** (${f['File Path']})`).join('\n')}
+const findingBlocks = findings
+  .map(f => [
+    `### ${f.ID}: ${f['Vulnerability Type']}`,
+    `- **Severity:** ${f.Severity}`,
+    `- **File Path:** ${f['File Path']}`,
+    `- **Endpoint:** ${f.Endpoint}`,
+    `- **Description:** ${f.Description}`,
+    `- **Exploitation Scenario:** ${f['Exploitation Scenario']}`,
+    `- **Impact:** ${f.Impact}`,
+    `- **Recommended Fix:** ${f['Recommended Fix']}`,
+    ''
+  ].join('\n'))
+  .join('\n');
 
-## Overall Security Score
-**${score} / 100**
-`;
+const securityReviewMd = [
+  '# Comprehensive Security Review Report',
+  '',
+  '## Phase 1 — Backend Discovery',
+  '- **Framework:** Node.js / Express + Vite React SPA',
+  '- **Language:** TypeScript / JavaScript (ESM)',
+  '- **Authentication Mechanism:** Firebase Authentication (Google OAuth)',
+  '- **Database Technology:** Cloud Firestore',
+  '- **Authorization Model:** Firebase Security Rules (`firestore.rules`)',
+  '',
+  '## Phase 2 — API Inventory',
+  '| Endpoint | HTTP Method | Auth Required | Expected Roles | File Path |',
+  '|---|---|---|---|---|',
+  endpointRows,
+  '',
+  '## Phase 3 & 4 — Detailed Findings',
+  findingBlocks
+].join('\n');
 
-const securityReviewMd = `# Comprehensive Security Review Report
+const depRows = depList
+  .map(d => `| ${d.Package} | ${d.Version} | ${d.Type} | ${d.Status} |`)
+  .join('\n');
 
-## Phase 1 — Backend Discovery
-- **Framework:** Node.js / Express + Vite React SPA
-- **Language:** TypeScript / JavaScript (ESM)
-- **Authentication Mechanism:** Firebase Authentication (Google OAuth)
-- **Database Technology:** Cloud Firestore
-- **Authorization Model:** Firebase Security Rules (`firestore.rules`)
-
-## Phase 2 — API Inventory
-| Endpoint | HTTP Method | Auth Required | Expected Roles | File Path |
-|---|---|---|---|---|
-${endpoints.map(e => `| ${e.Endpoint} | ${e['HTTP Method']} | ${e['Authentication Required']} | ${e['Expected Roles']} | ${e['Controller/File Path']} |`).join('\n')}
-
-## Phase 3 & 4 — Detailed Findings
-${findings.map(f => `### ${f.ID}: ${f['Vulnerability Type']}
-- **Severity:** ${f.Severity}
-- **File Path:** ${f['File Path']}
-- **Endpoint:** ${f.Endpoint}
-- **Description:** ${f.Description}
-- **Exploitation Scenario:** ${f['Exploitation Scenario']}
-- **Impact:** ${f.Impact}
-- **Recommended Fix:** ${f['Recommended Fix']}
-`).join('\n')}
-`;
-
-const depReportMd = `# Dependency Security Report
-
-Total Packages Audited: ${depList.length}
-
-| Package | Version | Scope | Status |
-|---|---|---|---|
-${depList.map(d => `| ${d.Package} | ${d.Version} | ${d.Type} | ${d.Status} |`).join('\n')}
-`;
+const depReportMd = [
+  '# Dependency Security Report',
+  '',
+  `Total Packages Audited: ${depList.length}`,
+  '',
+  '| Package | Version | Scope | Status |',
+  '|---|---|---|---|',
+  depRows,
+  ''
+].join('\n');
 
 fs.writeFileSync(path.join(OUT_DIR, 'executive-summary.md'), execSummaryMd);
 fs.writeFileSync(path.join(OUT_DIR, 'security-review.md'), securityReviewMd);
