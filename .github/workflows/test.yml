@@ -26,6 +26,6 @@ jobs:
             "appId": "1:000000000000:web:000000000000"
           }
           EOF
-      - run: npm install
+      - run: npm install --legacy-peer-deps
       - run: npm run lint
       - run: npx tsx --test src/lib/progression.test.ts src/lib/challengeRunner.test.ts
