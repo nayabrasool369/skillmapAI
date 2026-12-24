@@ -85,3 +85,8 @@ Use code with caution.
 4. Start the development server:bash
 npm run dev
 Use code with caution.
+
+---
+
+### Scan to Install Android App (APK)
+![Scan to Download SkillMap AI APK](public/apk-qr.png)
